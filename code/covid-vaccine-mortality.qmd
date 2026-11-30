@@ -1,0 +1,409 @@
+---
+title: "Does COVID-19 Vaccination Reduce Mortality?"
+author:
+  - "Xirui Chen"
+date: "2026-11-19"
+output-file: "covid-vaccine-mortality.pdf"
+format:
+  typst:
+    toc: true
+execute:
+  eval: true
+  echo: false
+  warning: false
+  message: false
+editor: visual
+---
+
+# Introduction
+
+In 2021, millions of people had received COVID-19 vaccines. However, vaccinated individuals could still become infected with COVID-19. This raised questions about how effective vaccines were at preventing severe outcomes and death.
+
+In this study, I take the role of an analyst at the FDA. The main goal is to investigate whether COVID-19 vaccination is associated with a lower mortality rate among individuals infected with COVID-19.
+
+I will use the provided dataset to compare mortality rates between vaccinated and unvaccinated individuals. I will also examine different age groups to understand whether age affects the relationship between vaccination status and mortality.
+
+![A healthcare worker administering a COVID-19 vaccine to an adult.](vaccination.jpg){#fig-vaccine-photo fig-cap="A healthcare worker administers a COVID-19 vaccine." width="70%"}
+
+
+# Data and Methodology
+
+The dataset used in this study contains 268,166 observations and three variables: age group, vaccination status, and COVID-19 outcome. Each row represents one individual. The analysis compares mortality rates between vaccinated and unvaccinated individuals and examines how age may affect these results.
+
+```{r}
+#| label: setup
+#| include: false
+
+# Load the packages needed for the analysis
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+
+# Import the COVID-19 dataset
+covid_data <- read.csv("/Users/ktkt/Downloads/covid_dataset.csv")
+```
+
+## Exploring the Dataset
+
+Before analyzing mortality rates, I first examined the dataset to understand its structure and check whether any values were missing. This step helps ensure that the data is suitable for further analysis.
+
+```{r}
+#| label: data-exploration
+
+# Check the number of rows and columns
+dim(covid_data)
+
+# Display the first six observations
+head(covid_data)
+
+# Review summary statistics and variable information
+summary(covid_data)
+
+# Check for missing values in each column
+colSums(is.na(covid_data))
+```
+# Results
+## COVID-19 Outcomes by Vaccination Status
+As shown in @tbl-vaccine-outcomes, there were 481 deaths in the vaccinated group and 253 deaths in the unvaccinated group. However, the vaccinated group also had fewer individuals overall. This is why mortality rates provide a fairer comparison than total death counts.
+```{r}
+#| label: tbl-vaccine-outcomes
+#| tbl-cap: "COVID-19 Outcomes by Vaccination Status"
+
+# Count deaths and survivors by vaccination status
+outcome_table <- table(
+  covid_data$vaccine_status,
+  covid_data$outcome
+)
+
+# Convert the results into a readable data frame
+outcome_table_df <- as.data.frame.matrix(outcome_table)
+
+# Add vaccination status as a column
+outcome_table_df$`Vaccination Status` <- rownames(outcome_table_df)
+
+# Arrange columns for display
+outcome_table_df <- outcome_table_df[
+  , c("Vaccination Status", "death", "survived")
+]
+
+# Display a formatted table
+knitr::kable(
+  outcome_table_df,
+  col.names = c("Vaccination Status", "Deaths", "Survivors"),
+  row.names = FALSE
+)
+```
+## Overall Mortality Rates by Vaccination Status
+
+Next, I calculated the mortality rate for each vaccination group. This provides a more meaningful comparison than looking at the total number of deaths alone.
+
+```{r}
+#| label: overall-mortality
+#| echo: true
+
+# Calculate the total number of individuals and deaths
+# for each vaccination group
+mortality_rates_vaccine <- covid_data %>%
+  group_by(vaccine_status) %>%
+  summarize(
+    Total = n(),
+    Deaths = sum(outcome == "death"),
+    Mortality_Rate = Deaths / Total,
+    .groups = "drop"
+  )
+
+# Display the mortality rate comparison
+knitr::kable(
+  mortality_rates_vaccine,
+  digits = 4,
+  col.names = c(
+    "Vaccine Status",
+    "Sample Size",
+    "Deaths",
+    "Mortality Rate"
+  ),
+  caption = "Mortality Rates by Vaccination Status"
+)
+```
+
+The initial results show that the vaccinated group has a higher overall mortality rate than the unvaccinated group. However, this does not necessarily mean that vaccination increases the risk of death. The two groups may have different age distributions, so age needs to be considered before drawing a conclusion.
+
+## Mortality Rates by Age Group
+
+Age is another important factor in COVID-19 mortality. Older individuals may have a higher risk of severe outcomes. In this section, I calculate the mortality rate for each age group to understand how strongly age is related to COVID-19 deaths.
+
+```{r}
+#| label: age-mortality
+
+# Group individuals by age and calculate mortality rates
+mortality_rate_age <- covid_data %>%
+  group_by(age_group) %>%
+  summarize(
+    Total = n(),
+    Deaths = sum(outcome == "death"),
+    Mortality_Rate = Deaths / Total,
+    .groups = "drop"
+  )
+
+# Display the mortality rates for each age group
+knitr::kable(
+  mortality_rate_age,
+  digits = 4,
+  col.names = c(
+    "Age Group",
+    "Sample Size",
+    "Deaths",
+    "Mortality Rate"
+  ),
+  caption = "Mortality Rates by Age Group"
+)
+```
+
+The results show that individuals aged 50 and older have a much higher mortality rate than those under 50. In this dataset, the mortality rate is approximately 2.16% for the older group and 0.03% for the younger group. This suggests that age is an important factor to consider when comparing COVID-19 mortality rates.
+
+
+
+## Study Population by Age and Vaccine Status
+
+ @fig-population shows the number of vaccinated and unvaccinated individuals in each age group. Most individuals in the dataset are under 50, and unvaccinated individuals outnumber vaccinated individuals in this group. In contrast, among individuals aged 50 and older, vaccinated individuals outnumber unvaccinated individuals. These differences in group sizes are important when interpreting the mortality results.
+
+
+```{r}
+#| label: fig-population
+#| fig-cap: "Study Population by Age and Vaccine Status"
+#| fig-alt: "Grouped bar chart comparing vaccinated and unvaccinated individuals across two age groups. Among individuals under 50, unvaccinated individuals outnumber vaccinated individuals. Among individuals aged 50 and older, vaccinated individuals outnumber unvaccinated individuals."
+#| fig-width: 8
+#| fig-height: 5
+#| fig-align: center
+
+# Count individuals in each age and vaccination group
+applications_vaccine_status_age <- covid_data %>%
+  select(age_group, vaccine_status) %>%
+  group_by(age_group, vaccine_status) %>%
+  summarize(
+    Total = n(),
+    .groups = "drop"
+  )
+
+# Create a bar chart comparing the group sizes
+ggplot(
+  data = applications_vaccine_status_age,
+  mapping = aes(
+    x = age_group,
+    y = Total,
+    fill = vaccine_status
+  )
+) +
+  geom_col(position = "dodge") +
+  labs(
+    x = "Age Group",
+    y = "Frequency",
+    fill = "Vaccine Status"
+  ) +
+  theme_minimal()
+```
+ @fig-mortality-vaccine-age compares COVID-19 mortality rates between vaccinated and unvaccinated individuals across the two age groups. The difference is especially clear among individuals aged 50 and older, where the unvaccinated group has a much higher mortality rate.
+```{r}
+#| label: fig-mortality-vaccine-age
+#| fig-cap: "Mortality Rates by Age and Vaccine Status"
+#| fig-alt: "Grouped bar chart comparing COVID-19 mortality rates for vaccinated and unvaccinated individuals in the under 50 and 50 and older age groups."
+#| fig-width: 8
+#| fig-height: 5
+#| fig-align: center
+
+# Calculate mortality rates by age and vaccination status
+mortality_rates_vaccine_status_age <- covid_data %>%
+  group_by(age_group, vaccine_status) %>%
+  summarize(
+    Total = n(),
+    Deaths = sum(outcome == "death"),
+    mortality_Rate = Deaths / Total,
+    .groups = "drop"
+  )
+
+# Create a bar chart comparing mortality rates
+ggplot(
+  data = mortality_rates_vaccine_status_age,
+  mapping = aes(
+    x = age_group,
+    y = mortality_Rate,
+    fill = vaccine_status
+  )
+) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(
+    labels = scales::percent_format(accuracy = 0.01)
+  ) +
+  labs(
+    x = "Age Group",
+    y = "Mortality Rate",
+    fill = "Vaccine Status"
+  ) +
+  theme_minimal()
+```
+## Conclusion
+This analysis shows that the relationship between vaccination and COVID-19 mortality is more complicated than comparing total deaths alone. The vaccinated group had a higher overall mortality rate (0.41%) than the unvaccinated group (0.17%). However, after separating individuals by age, vaccinated individuals had lower mortality rates in both age groups. For example, the vaccinated group's mortality rate is calculated as `r round(481 / 117114 * 100, 2)`%, based on 481 deaths out of 117,114 individuals.
+
+For individuals aged 50 and older, the mortality rate was 1.68% among vaccinated individuals compared with 5.96% among unvaccinated individuals. A similar pattern appeared among individuals under 50, although the rates were much lower.
+
+Overall, these results suggest that age distribution is important when comparing mortality rates. Vaccination was associated with lower mortality within both age groups in this dataset, but this analysis alone cannot prove a causal relationship.
+
+**Key Takeaways**
+
+- Overall mortality was 0.41% among vaccinated individuals and 0.17% among unvaccinated individuals.
+- Among individuals aged 50 and older, mortality was lower in the vaccinated group.
+- Age distribution is important when interpreting mortality rates, and this analysis cannot establish causation.
+
+# References
+
+Centers for Disease Control and Prevention. (2006). *A man receiving an intramuscular immunization* [Photograph]. Public Health Image Library (PHIL), Image ID 9402. [https://wwwn.cdc.gov/phil/Details.aspx?pid=9402](https://wwwn.cdc.gov/phil/Details.aspx?pid=9402)
+
+
+
+# Code Appendix
+
+The following code contains the R commands used to import, explore, analyze, and visualize the COVID-19 vaccination dataset.
+
+```r
+# Load the packages needed for the analysis
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+
+# Import the COVID-19 dataset
+covid_data <- read.csv("/Users/ktkt/Downloads/covid_dataset.csv")
+
+# Explore the dataset
+dim(covid_data)
+head(covid_data)
+summary(covid_data)
+colSums(is.na(covid_data))
+
+# Count deaths and survivors by vaccination status
+outcome_table <- table(
+  covid_data$vaccine_status,
+  covid_data$outcome
+)
+
+# Convert the results into a readable data frame
+outcome_table_df <- as.data.frame.matrix(outcome_table)
+
+# Add vaccination status as a column
+outcome_table_df$`Vaccination Status` <- rownames(outcome_table_df)
+
+# Arrange columns for display
+outcome_table_df <- outcome_table_df[
+  , c("Vaccination Status", "death", "survived")
+]
+
+# Display the outcome table
+knitr::kable(
+  outcome_table_df,
+  col.names = c("Vaccination Status", "Deaths", "Survivors"),
+  row.names = FALSE
+)
+
+# Calculate mortality rates by vaccination status
+mortality_rates_vaccine <- covid_data %>%
+  group_by(vaccine_status) %>%
+  summarize(
+    Total = n(),
+    Deaths = sum(outcome == "death"),
+    Mortality_Rate = Deaths / Total,
+    .groups = "drop"
+  )
+
+# Display overall mortality rates
+knitr::kable(
+  mortality_rates_vaccine,
+  digits = 4,
+  col.names = c(
+    "Vaccine Status",
+    "Sample Size",
+    "Deaths",
+    "Mortality Rate"
+  ),
+  caption = "Mortality Rates by Vaccination Status"
+)
+
+# Calculate mortality rates by age group
+mortality_rate_age <- covid_data %>%
+  group_by(age_group) %>%
+  summarize(
+    Total = n(),
+    Deaths = sum(outcome == "death"),
+    Mortality_Rate = Deaths / Total,
+    .groups = "drop"
+  )
+
+# Display mortality rates by age group
+knitr::kable(
+  mortality_rate_age,
+  digits = 4,
+  col.names = c(
+    "Age Group",
+    "Sample Size",
+    "Deaths",
+    "Mortality Rate"
+  ),
+  caption = "Mortality Rates by Age Group"
+)
+
+# Count individuals in each age and vaccination group
+applications_vaccine_status_age <- covid_data %>%
+  select(age_group, vaccine_status) %>%
+  group_by(age_group, vaccine_status) %>%
+  summarize(
+    Total = n(),
+    .groups = "drop"
+  )
+
+# Create a chart comparing study population sizes
+ggplot(
+  data = applications_vaccine_status_age,
+  mapping = aes(
+    x = age_group,
+    y = Total,
+    fill = vaccine_status
+  )
+) +
+  geom_col(position = "dodge") +
+  labs(
+    x = "Age Group",
+    y = "Frequency",
+    fill = "Vaccine Status"
+  ) +
+  theme_minimal()
+
+# Calculate mortality rates by age and vaccination status
+mortality_rates_vaccine_status_age <- covid_data %>%
+  group_by(age_group, vaccine_status) %>%
+  summarize(
+    Total = n(),
+    Deaths = sum(outcome == "death"),
+    mortality_Rate = Deaths / Total,
+    .groups = "drop"
+  )
+
+# Create a chart comparing mortality rates
+ggplot(
+  data = mortality_rates_vaccine_status_age,
+  mapping = aes(
+    x = age_group,
+    y = mortality_Rate,
+    fill = vaccine_status
+  )
+) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(
+    labels = scales::percent_format(accuracy = 0.01)
+  ) +
+  labs(
+    x = "Age Group",
+    y = "Mortality Rate",
+    fill = "Vaccine Status"
+  ) +
+  theme_minimal()
+```
