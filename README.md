@@ -28,3 +28,7 @@ These results show why age is important when comparing mortality rates. The over
 
 <img width="1664" height="1016" alt="9626299C-69B1-4354-85AE-6E9AFEB9D0CC" src="https://github.com/user-attachments/assets/d929c24a-f551-4d7c-97b2-5d63e82163b5" />
 
+## Contact
+
+For questions or comments about this project, please contact me at **xkc5159@psu.edu**.
+
