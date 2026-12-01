@@ -1,0 +1,7 @@
+# Data Directory Metadata
+
+This folder stores the data used for the COVID-19 vaccine mortality analysis.
+
+The main data file is `covid_dataset.csv`, a CSV file containing individual-level records with three variables: age group, vaccination status, and COVID-19 outcome.
+
+This dataset is used to compare mortality rates between vaccinated and unvaccinated individuals and to examine differences across age groups. The CSV file is excluded from GitHub using `.gitignore` and is kept locally on my computer.
